@@ -1,0 +1,87 @@
+name: Publish Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  publish-tauri:
+    permissions:
+      contents: write
+
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu-22.04, windows-latest]
+
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install Linux Tauri dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libssl-dev \
+            libgtk-3-dev \
+            xdg-utils
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build and publish Tauri release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "Folio ${{ github.ref_name }}"
+          releaseDraft: false
+          prerelease: false
+          releaseBody: |
+            ## Folio ${{ github.ref_name }}
+
+            Pure-Rust PDF to Markdown Studio built with Tauri v2, React 19, and `lopdf`.
+
+            ### Highlights
+            - **Local & Offline:** Pure-Rust PDF parsing with zero external runtime dependencies.
+            - **Structured Markdown:** Preserves headings, lists, GFM tables, links, and optional YAML frontmatter.
+            - **Custom ToUnicode CMap Support:** Accurate UTF-8 decoding for custom font encodings, including Turkish characters.
+            - **Image Extraction:** Extracts embedded images to `<document>_assets/` alongside exported `.md` files.
+            - **Single & Batch Export:** Export individual Markdown files or batch-convert a queue into a target folder.
+            - **Split-Pane Studio:** Live Markdown editor and GFM preview with Light & Dark themes.
+
+            ### Screenshots
+            | Split View (Light) | Split View (Dark) |
+            | :---: | :---: |
+            | ![Split View Light](https://raw.githubusercontent.com/d0stuz/folio-pdf-to-md/main/docs/screenshots/01-split-light.png) | ![Split View Dark](https://raw.githubusercontent.com/d0stuz/folio-pdf-to-md/main/docs/screenshots/02-split-dark.png) |
+
+            ![Welcome Screen](https://raw.githubusercontent.com/d0stuz/folio-pdf-to-md/main/docs/screenshots/03-welcome.png)
+
+            ### Downloads
+            - **Windows:** `.msi` installer or `-setup.exe` (NSIS)
+            - **Linux:** `.AppImage`, `.deb`, or `.rpm`
+
+            > **Windows SmartScreen Notice:** Because these open-source binaries are not yet code-signed with an EV certificate, Windows Defender SmartScreen may show *"Windows protected your PC"*. Click **More info** → **Run anyway** to proceed.
