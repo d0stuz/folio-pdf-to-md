@@ -6,14 +6,15 @@ on:
       - "v*"
 
 jobs:
-  publish-tauri:
-    permissions:
-      contents: write
-
+  build:
     strategy:
       fail-fast: false
       matrix:
-        platform: [ubuntu-22.04, windows-latest]
+        include:
+          - platform: windows-latest
+            bundles: nsis
+          - platform: ubuntu-22.04
+            bundles: appimage
 
     runs-on: ${{ matrix.platform }}
 
@@ -51,37 +52,112 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Build and publish Tauri release
-        uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build Tauri bundle
+        run: npm run tauri build -- --bundles ${{ matrix.bundles }}
+
+      - name: Stage Windows release assets
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        run: |
+          $ver = $env:GITHUB_REF_NAME.TrimStart('v')
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          Copy-Item "src-tauri/target/release/bundle/nsis/Folio_*_x64-setup.exe" "release-assets/"
+          Copy-Item "src-tauri/target/release/folio.exe" "release-assets/Folio_${ver}_x64-portable.exe"
+
+      - name: Stage Linux release assets
+        if: matrix.platform == 'ubuntu-22.04'
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          cp src-tauri/target/release/bundle/appimage/Folio_*_amd64.AppImage release-assets/
+
+      - name: Upload staged assets
+        uses: actions/upload-artifact@v4
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "Folio ${{ github.ref_name }}"
-          releaseDraft: false
-          prerelease: false
-          releaseBody: |
-            ## Folio ${{ github.ref_name }}
+          name: assets-${{ matrix.platform }}
+          path: release-assets/*
 
-            Pure-Rust PDF to Markdown Studio built with Tauri v2, React 19, and `lopdf`.
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
 
-            ### Highlights
-            - **Local & Offline:** Pure-Rust PDF parsing with zero external runtime dependencies.
-            - **Structured Markdown:** Preserves headings, lists, GFM tables, links, and optional YAML frontmatter.
-            - **Custom ToUnicode CMap Support:** Accurate UTF-8 decoding for custom font encodings, including Turkish characters.
-            - **Image Extraction:** Extracts embedded images to `<document>_assets/` alongside exported `.md` files.
-            - **Single & Batch Export:** Export individual Markdown files or batch-convert a queue into a target folder.
-            - **Split-Pane Studio:** Live Markdown editor and GFM preview with Light & Dark themes.
+    steps:
+      - name: Download staged assets
+        uses: actions/download-artifact@v4
+        with:
+          pattern: assets-*
+          merge-multiple: true
+          path: release-assets
 
-            ### Screenshots
-            | Split View (Light) | Split View (Dark) |
-            | :---: | :---: |
-            | ![Split View Light](https://raw.githubusercontent.com/d0stuz/folio-pdf-to-md/main/docs/screenshots/01-split-light.png) | ![Split View Dark](https://raw.githubusercontent.com/d0stuz/folio-pdf-to-md/main/docs/screenshots/02-split-dark.png) |
+      - name: Generate SHA-256 checksums
+        shell: bash
+        run: |
+          cd release-assets
+          sha256sum Folio* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
-            ![Welcome Screen](https://raw.githubusercontent.com/d0stuz/folio-pdf-to-md/main/docs/screenshots/03-welcome.png)
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: release-assets/*
 
-            ### Downloads
-            - **Windows:** `.msi` installer or `-setup.exe` (NSIS)
-            - **Linux:** `.AppImage`, `.deb`, or `.rpm`
+      - name: Write release notes
+        shell: bash
+        run: |
+          cat <<'EOF' > release-notes.md
+          ## Folio ${GITHUB_REF_NAME}
 
-            > **Windows SmartScreen Notice:** Because these open-source binaries are not yet code-signed with an EV certificate, Windows Defender SmartScreen may show *"Windows protected your PC"*. Click **More info** → **Run anyway** to proceed.
+          Pure-Rust PDF to Markdown Studio built with Tauri v2, React 19, and `lopdf`.
+
+          ### Highlights
+          - **Local & Offline:** Pure-Rust PDF parsing with zero external runtime dependencies.
+          - **Structured Markdown:** Preserves headings, lists, GFM tables, links, and optional YAML frontmatter.
+          - **Custom ToUnicode CMap Support:** Accurate UTF-8 decoding for custom font encodings, including Turkish characters.
+          - **Image Extraction:** Extracts embedded images to `<document>_assets/` alongside exported `.md` files.
+          - **Single & Batch Export:** Export individual Markdown files or batch-convert a queue into a target folder.
+          - **Split-Pane Studio:** Live Markdown editor and GFM preview with Light & Dark themes.
+
+          ### Screenshots
+          | Split View (Light) | Split View (Dark) |
+          | :---: | :---: |
+          | ![Split View Light](https://raw.githubusercontent.com/d0stuz/folio-pdf-to-md/main/docs/screenshots/01-split-light.png) | ![Split View Dark](https://raw.githubusercontent.com/d0stuz/folio-pdf-to-md/main/docs/screenshots/02-split-dark.png) |
+
+          ![Welcome Screen](https://raw.githubusercontent.com/d0stuz/folio-pdf-to-md/main/docs/screenshots/03-welcome.png)
+
+          ### Downloads
+          - **Windows Installer:** `Folio_*_x64-setup.exe`
+          - **Windows Portable:** `Folio_*_x64-portable.exe` (standalone executable, no installation required)
+          - **Linux Portable:** `Folio_*_amd64.AppImage` (`chmod +x Folio_*_amd64.AppImage`)
+
+          > **Windows SmartScreen Notice:** Because these open-source binaries are not yet code-signed with an EV certificate, Windows Defender SmartScreen may show *"Windows protected your PC"*. Click **More info** → **Run anyway** to proceed.
+
+          ### Verification (SHA-256 & Build Provenance)
+          All release binaries are built publicly via GitHub Actions and include `SHA256SUMS.txt` plus Sigstore-backed GitHub Build Provenance Attestations.
+
+          ```bash
+          # Verify SHA-256 checksum (Linux / macOS)
+          sha256sum -c SHA256SUMS.txt
+
+          # Verify GitHub build provenance (requires GitHub CLI)
+          gh attestation verify <downloaded-file> --owner d0stuz
+          ```
+
+          ```powershell
+          # Verify SHA-256 checksum (Windows PowerShell)
+          Get-FileHash .\Folio_*_x64-portable.exe -Algorithm SHA256
+          ```
+          EOF
+          sed -i "s/\${GITHUB_REF_NAME}/${GITHUB_REF_NAME}/g" release-notes.md
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" release-assets/* \
+            --repo "${{ github.repository }}" \
+            --title "Folio ${GITHUB_REF_NAME}" \
+            --notes-file release-notes.md

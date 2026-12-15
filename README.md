@@ -29,12 +29,32 @@ Pure-Rust PDF to Markdown Studio built with [Tauri v2](https://v2.tauri.app/), R
 
 ## Download & Installation
 
-Pre-built desktop installers for **Windows** and **Linux** are published on the [GitHub Releases](https://github.com/d0stuz/folio-pdf-to-md/releases/latest) page:
+Pre-built desktop binaries for **Windows** and **Linux** are published on the [GitHub Releases](https://github.com/d0stuz/folio-pdf-to-md/releases/latest) page:
 
-- **Windows (x64):** Download the `.msi` installer or `-setup.exe` (NSIS) and run it.
-- **Linux (x64):** Download `.AppImage` (make executable with `chmod +x Folio_*.AppImage`), `.deb` (Debian/Ubuntu), or `.rpm` (Fedora/RHEL).
+- **Windows (x64):**
+  - `Folio_*_x64-setup.exe` — Standard NSIS installer.
+  - `Folio_*_x64-portable.exe` — Standalone portable executable (no installation required).
+- **Linux (x64):**
+  - `Folio_*_amd64.AppImage` — Portable AppImage (`chmod +x Folio_*_amd64.AppImage`).
 
-> **Windows SmartScreen Note:** Folio is an open-source project and its Windows installers are currently unsigned. If Windows Defender SmartScreen shows *"Windows protected your PC"*, click **More info** → **Run anyway** to install.
+> **Windows SmartScreen Note:** Folio is an open-source project and its Windows binaries are currently unsigned. If Windows Defender SmartScreen shows *"Windows protected your PC"*, click **More info** → **Run anyway** to proceed.
+
+### Verification (SHA-256 & Build Provenance)
+
+All release binaries are built publicly in GitHub Actions so anyone can inspect the build logs. Every release includes `SHA256SUMS.txt` and GitHub Build Provenance Attestations:
+
+```bash
+# Verify SHA-256 checksum (Linux)
+sha256sum -c SHA256SUMS.txt
+
+# Verify GitHub build provenance (requires GitHub CLI)
+gh attestation verify <downloaded-file> --owner d0stuz
+```
+
+```powershell
+# Verify SHA-256 checksum (Windows PowerShell)
+Get-FileHash .\Folio_*_x64-portable.exe -Algorithm SHA256
+```
 
 ## Prerequisites
 

@@ -2,7 +2,7 @@
   "name": "folio-pdf-to-md",
   "description": "Folio — Pure-Rust PDF to Markdown Studio",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "AGPL-3.0-or-later",
   "author": "d0stuz",
   "repository": {
