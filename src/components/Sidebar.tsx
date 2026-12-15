@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useState } from "react";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   ChevronDown,
   ChevronRight,
+  Coffee,
+  ExternalLink,
   FileText,
   FolderDown,
   Loader2,
@@ -14,6 +17,8 @@ import {
   X,
 } from "lucide-react";
 import { ConversionOptions, QueueItem } from "../types";
+
+const SUPPORT_URL = "https://buymeacoffee.com/d0stuz";
 
 interface SidebarProps {
   queue: QueueItem[];
@@ -46,6 +51,12 @@ export function Sidebar({
 
   const toggleOption = (key: keyof Omit<ConversionOptions, "pageRange">) => {
     onOptionsChange({ ...options, [key]: !options[key] });
+  };
+
+  const handleOpenSupport = () => {
+    openUrl(SUPPORT_URL).catch(() => {
+      window.open(SUPPORT_URL, "_blank", "noopener,noreferrer");
+    });
   };
 
   const optionToggles: { key: keyof Omit<ConversionOptions, "pageRange">; label: string }[] = [
@@ -308,6 +319,27 @@ export function Sidebar({
           </button>
         </div>
       )}
+
+      {/* Support Footer */}
+      <div
+        className="px-3 py-2 border-t shrink-0"
+        style={{ borderColor: "var(--border-hairline)" }}
+      >
+        <button
+          type="button"
+          onClick={handleOpenSupport}
+          title="Support Folio on Buy Me a Coffee"
+          aria-label="Support Folio on Buy Me a Coffee"
+          className="w-full flex items-center justify-between gap-2 px-2 py-1.5 text-xs rounded-[4px] transition-opacity duration-150 hover:opacity-80 cursor-pointer"
+          style={{ color: "var(--ink-muted)" }}
+        >
+          <span className="flex items-center gap-2">
+            <Coffee className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--accent)" }} aria-hidden="true" />
+            <span>Buy me a coffee</span>
+          </span>
+          <ExternalLink className="w-3 h-3 shrink-0 opacity-60" aria-hidden="true" />
+        </button>
+      </div>
     </aside>
   );
 }

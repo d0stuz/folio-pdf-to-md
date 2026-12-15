@@ -1,5 +1,8 @@
 # Folio
 
+[![License: AGPL-3.0-or-later](https://img.shields.io/badge/License-AGPL--3.0--or--later-blue.svg)](LICENSE)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-d0stuz-D97706?logo=buy-me-a-coffee&logoColor=white)](https://buymeacoffee.com/d0stuz)
+
 Pure-Rust PDF to Markdown Studio built with [Tauri v2](https://v2.tauri.app/), React 19, TypeScript, and Tailwind CSS.
 
 ## Features
@@ -52,6 +55,10 @@ npm run tauri build
 ## Design System
 
 See [docs/design/MASTER.md](docs/design/MASTER.md) for color palette, typography, spacing, and component guidelines.
+
+## Support
+
+If Folio saves you time, you can support its development on [Buy Me a Coffee](https://buymeacoffee.com/d0stuz).
 
 ## License
 
